@@ -273,7 +273,40 @@ Le projet profit du switch dans tout ce qui touche les coûts et tout ce qui tou
 
 4.4 Pourquoi les tarifs (Fares) sont-ils en cents dans un long ? Donnez un exemple d'erreur que causerait un double.
 
-Pour avoir des résultats qui saute au yeux et qui son exacte.
+Réponse: Pour avoir des résultats qui saute au yeux et qui son exacte.
+
+
+5. agent — les acteurs
+
+5.1. Que fait un Bus quand il arrive à un terminus ? Suivez update et departToNextNode.
+
+Réponse: Ce que fait un Bus quand il arrive au terminus il fait son temps d'arrêt ensuite il fait un demi-tour.
+
+5.2  Dessinez la machine à états d'un Customer (WAITING, ASSIGNED, IN_TRANSIT, ARRIVED) : quelles méthodes font passer d'un état à l'autre, et qui les appelle (le client ou l'Uber) ?
+
+
+Réponse: WAITING -> (on assigne le bon véhicule qu'on a besoin) -> ASSIGNED -> (ca c'est pour s'occuper de ceux qui monte dans le véhicule) -> IN_TRANSIT -> (il arrive et débarque du véhicule à la destination) -> ARRIVED
+
+
+5.3  Bus et Uber possèdent un Movement au lieu d'hériter d'une classe Vehicle. Qu'est-ce que la composition apporte ici ? Qu'est-ce qu'on perdrait avec l'héritage ?
+
+Réponse: Bus et Uber possèdent un Movement au lieu d'hériter d'une cLasse Vehicle, cette composition apporte permet de réutiliser le code pour les déplacements.
+Si on utilisait l'héritage cela serait très damagable pour le code car ca briserais les sous-classes.
+
+
+5.4  Expliquez la boucle de Bus.tryBoard(). Que se passerait-il avec if (passengers < capacity) passengers++; si deux clients montent en même temps ? Faites le scénario pas à pas.
+
+Réponse: La boucle Bus.tryBoard(), elle regarde si le bus est pleins, ca écrit seated + 1 quand le bus n'est pas pleins et qu'il y a un passager qui veut rentrer
+
+5.5  Même question pour Customer.tryClaim() et deux Uber.
+
+Réponse: La boucle Customer.tryClaim(), elle regarde si le uber est pleins, s'il n'est pas pleins, ca assigne la personna au uber
+
+5.6  À quoi servent VehicleView et CustomerView ? Pourquoi l'interface ne lit-elle pas directement les Bus ?
+
+Réponse: VehicleView et CustomerView servent à transporter les données de l'interface doit afficher. La raison pour laquelle
+l'interface ne lit pas directement les Bus est qu'on peut changer le code sans briser tout ce qui est afficher, ca permet aussi de cacher les données sensibles,
+rendre les échanges plus faciles entre chaque champs et aussi ca permet de découper l'architecture en plusieur morceaux, comme base de donner, frontend et backend
 
 
 ## C. Développement
