@@ -140,7 +140,7 @@ Gestionnaire des tâches, la charge du processeur monte jusqu'à environ 3 fois 
 journée. Sur la durée, le rythme finit toutefois par diminuer : par exemple, au jour 3 à 17:00 avec
 l'option d'heure de pointe activée, il tombe à environ 170 ticks/s.
 
-**Quelle partie du code ralentit le plus ?**
+**Quelle partie du code ralentit le plus (indice : combien de demandes chaque Uber trie-t-il) ?**
 `Uber.claimNearestRequest` : à chaque tick, chaque Uber libre trie toutes les demandes en attente pour
 trouver la plus proche. À 16:05, la file d'attente Uber compte 725 clients : chaque Uber libre trie
 donc 725 demandes pour n'en garder qu'une.
@@ -192,12 +192,37 @@ disponible par contre il reste 2 client dans la files
 
 ### Limites du modèle
 
+#### 1. Il n’y a pas de trafic
+
+Dans la simulation, les bus et les Uber roulent toujours à la même vitesse.
+
+Quand on a ajouté des bus, le temps d’attente moyen est passé de 28 à 13,3 minutes. Dans la vraie vie, les bus peuvent rester pris dans le trafic. On gagnerait donc peut-être moins de temps.
+
+On pourrait faire ralentir les véhicules quand il y a beaucoup de monde sur la route.
+
+#### 2. Les clients ne peuvent pas marcher jusqu’à un arrêt
+
+Même si un arrêt est à deux minutes de marche, un client peut devoir prendre un Uber pour tout le trajet.
+
+Dans la vraie vie, il pourrait marcher jusqu’à l’arrêt et prendre le bus. La simulation peut donc nous faire croire qu’on a besoin de plus d’Uber et que les trajets coûtent plus cher en moyenne.
+
+On pourrait laisser les clients marcher jusqu’à un arrêt proche et compter le temps de marche dans le trajet.
+
+#### 3. Les clients ne peuvent pas changer d’avis
+
+Une fois leur trajet choisi, les clients doivent le garder, même s’ils attendent longtemps.
+
+Dans le scénario « stress-test », 219 clients attendaient le bus et 725 attendaient un Uber. Dans la vraie vie, certains clients pourraient se tanner d’attendre un Uber et prendre le bus. Il y aurait alors moins de gens qui attendent un Uber et plus de gens aux arrêts de bus.
+
+On pourrait laisser les clients changer de trajet s’ils attendent trop longtemps ou si un bus passe et qu’il est déjà plein.
+
 ## B. Exploration
 
-1. model — les données de la ville 
+<details>
+<summary><b>1. <code>model</code> — les données de la ville</b></summary>
 
-1.1. Comment trouve-t-on les voisins d'un nœud ? Décrivez la structure de CityMap.neighbors et expliquez les deux passes 
-     de buildAdjacency. Pourquoi ne pas utiliser une List<List<Integer>> ?
+**1.1. Comment trouve-t-on les voisins d'un nœud ? Décrivez la structure de CityMap.neighbors et expliquez les deux passes 
+     de buildAdjacency. Pourquoi ne pas utiliser une List<List<Integer>> ?**
 
 Réponse: La structure de city map c'est un tabelau 2d(int[][]), donc c'est un tableau avec deux type de colone, il y a
 des lignes, des colones, chaque entrée c'est un noeud qui est son vosin par exemple Edge(a, b).
@@ -206,108 +231,348 @@ pour remplire les passes. La raison pour laquelle il ne faut pas utiliser List<L
 synchroniser le moteur et l'interface graphique.
 
 
-1.2. CityMap n'a aucun setter et ses listes sont copiées avec List.copyOf. Qu'est-ce que ça garantit ? 
-     Quel autre paquetage en profite, et sur quel thread ?
+**1.2. CityMap n'a aucun setter et ses listes sont copiées avec List.copyOf. Qu'est-ce que ça garantit ? 
+     Quel autre paquetage en profite, et sur quel thread ?**
 
 Réponse: Ce que garanti le fait que citymap n'a aucun setter et ses listes son copiées avec List.copyOf c'est le fait que ça
 empêche la modification, le vidage et le remplacement de tout les listes après la création de CityMap et aussi ca permet au threads de lire sans
 race et condition ce qui améliore les performances. L'autre paquetage qui en profite c'est le UI et c'est sur le thread de l'interface.
 
-1.3. Quelle est la différence entre un arrêt, un arrêt de correspondance et un terminus ? 
-    Pour chacun, quelle méthode de CityMap le reconnaît ?
+**1.3. Quelle est la différence entre un arrêt, un arrêt de correspondance et un terminus ? 
+    Pour chacun, quelle méthode de CityMap le reconnaît ?**
 
 Réponse: La différence entre arrêt, arrêt de correspondance et terminus est que pour arrêt qu'au minimum une ligne de bus fait son arrêt, pour arrêt de correspondance
 c'est un arrêt où un passager peut allez dans une autre ligne, le terminus c'est le point débart et le point de fin de chaque ligne de bus.
 Pour l'arrêt la méthode que CityMap reconnaît est isStop(int nodeId), pour arrêt de correspondance c'est quoi isTransferStop(int nodeId) et pour terminus c'est terminals()
 
-1.4. Expérience : avec le débogueur, arrêtez-vous à la fin du constructeur de CityMap dans le scénario par défaut. 
-     Combien de nœuds ? Quel est le degré du nœud 0 ?
+**1.4. Expérience : avec le débogueur, arrêtez-vous à la fin du constructeur de CityMap dans le scénario par défaut. 
+     Combien de nœuds ? Quel est le degré du nœud 0 ?**
 
 Réponse: Le nombre de Noeud est de 811 et le degré du noeud 0 est de 5 voisin qui son 80, 83, 87, 91, 95
 
+</details>
 
-3. graph — Dijkstra générique
+<details>
+<summary><b>2. <code>settings</code> — les réglages</b></summary>
 
-3.1.Expliquez le rôle de la PriorityQueue dans ShortestPath.find. Que contient chaque entrée ?
+**1. Où sont les valeurs par défaut ? Que se passe-t-il, pas à pas, quand on choisit `gros-bus` dans la fenêtre de lancement (de `ScenarioChooser` jusqu'à `Settings.from`) ?**
+
+Les valeurs par défaut sont toutes dans `src/main/resources/simulation.properties`.
+
+1. **`ScenarioChooser.java`** (`src/main/java/com/transit/ui/`) : la méthode `choose()` affiche la liste. Quand on clique sur « Lancer », elle appelle `Scenarios.load("gros-bus")`.
+2. **`Scenarios.java`** (`src/main/java/com/transit/settings/`) : la méthode `load()` construit le chemin `/scenarios/gros-bus.properties`.
+3. **`Resources.java`** (même dossier) : la méthode `open()` ouvre ce fichier avec `getResourceAsStream`.
+4. **`Settings.java`** (même dossier) : la méthode `withOverrides()` appelle d'abord `readDefaults()`, qui lit `simulation.properties`. Ensuite, elle lit `src/main/resources/scenarios/gros-bus.properties` par-dessus. Seule `fleet.busCapacity` est remplacée.
+5. **`Settings.java`** : la méthode `from()` lit chaque valeur avec la classe **`Keys.java`**, qui vérifie que c'est un nombre et qu'il est dans la plage permise. Elle crée ensuite l'objet `Settings`.
+6. **`Main.java`** (`src/main/java/com/transit/`) reçoit ces réglages et démarre la `Simulation`.
+
+**2. Pourquoi les scénarios sont-ils lus comme des ressources (`getResourceAsStream`) plutôt que comme des fichiers ? Qu'est-ce que ça change quand on lance avec le bouton Play ?**
+
+Dans `Resources.java`, `getResourceAsStream` cherche le fichier avec le code compilé (dans `target/classes`), pas à un endroit précis sur le disque. Java le trouve donc peu importe d'où on lance le programme.
+
+Avec le bouton Play, l'éditeur ne lance pas toujours le programme depuis le même dossier. Un chemin de fichier comme `src/main/resources/scenarios/...` pourrait ne pas être trouvé. Avec les ressources, ça fonctionne à tous les coups.
+
+**3. Expérience : créez un scénario avec `fleet.busCapacity = 0`. Que se passe-t-il ? Quelle classe l'a refusé, et pourquoi est-ce mieux qu'un plantage plus tard dans la simulation ?**
+
+On a créé un fichier `capacite-zero.properties` avec seulement `fleet.busCapacity = 0`, puis on l'a ouvert avec le bouton « Autre fichier… » de la fenêtre de lancement.
+
+Résultat : une fenêtre « Scénario invalide » est apparue avec le message `fleet.busCapacity = 0 : hors plage [1 .. 100]`, et la simulation n'a pas démarré.
+
+C'est la classe `Keys` (méthode `check()`) qui refuse la valeur. La plage 1 à 100 est donnée par `Settings.from()`. L'erreur est ensuite attrapée dans `ScenarioChooser`, qui affiche le message.
+
+C'est mieux qu'un plantage plus tard, parce qu'on voit l'erreur tout de suite, avec le nom du réglage fautif. Si 0 passait, les bus ne prendraient jamais personne. La simulation tournerait avec des résultats faux ou planterait plus loin, et on aurait du mal à trouver la cause.
+
+</details>
+
+<details>
+<summary><b>3. <code>graph</code> — Dijkstra générique</b></summary>
+
+**3.1.Expliquez le rôle de la PriorityQueue dans ShortestPath.find. Que contient chaque entrée ?**
 
 Réponse: Le rôle de PriorityQueue dans shortestPath.find est de sélectionner à chaque itération le prochain noeud
 qui a le coût cumulé le plus petit. Chaque entré contient l'id du noeud et le coût cumulé
   
   
-3.2. Que sont les entrées « périmées » (stale) ? Pourquoi les ignorer plutôt que de les retirer de la file ?
+**3.2. Que sont les entrées « périmées » (stale) ? Pourquoi les ignorer plutôt que de les retirer de la file ?**
 
 Réponse: Une entrées « périmées » c'est un ancien noeud qui était le meilleur mais qui maintenant ne les plus. La raison pourquoi c'est mieux de les ignorer plutôt que de les
 retirer de la file est parce que ca un coût énorme pour retirer, à chaque fois il faut utiliser une notation en O(n) 
 ce qui est assez long et aussi c'est plus simple et sécuritaire à faire.
 
     
-3.3. ShortestPath ne parle jamais de bus ni d'Uber. Trouvez ses trois utilisations dans le projet et, pour chacune, dites ce qu'est un nœud et ce que coûte un pas.
+**3.3. ShortestPath ne parle jamais de bus ni d'Uber. Trouvez ses trois utilisations dans le projet et, pour chacune, dites ce qu'est un nœud et ce que coûte un pas.**
 
 Réponse: Les trois utilisation de ShortestPath dans le projet son map.BusLinePlanner, trip.TripPlanner et trip.Roads. L'utilisation nommer map.BusLinePlanner
 c'est une intersection du réseau, un pas ça coûte la longueur de la route. L'utilisation nommer trip.TripPlanner c'est un état bording ce qui veut dire un arrêt et une ligne et le coût
 c'est plusieur minute de trajet. L'utilisation nommer trip.Roads c'est chacun des noeuds de la route et le coût c'est 1 minute par trançon.
 
     
-3.4. Quelle est la complexité de find en fonction du nombre de nœuds et de pas ?
+**3.4. Quelle est la complexité de find en fonction du nombre de nœuds et de pas ?**
 
 Réponse: O((V + E) log V)
 
+</details>
 
-4. trip — les trajets
+<details>
+<summary><b>4. <code>trip</code> — les trajets</b></summary>
 
-4.1 Qu'est-ce qu'un Boarding ? Pourquoi le nœud du graphe de recherche est-il une paire (arrêt, ligne) et pas simplement un arrêt ? Donnez un exemple où ça change le résultat.
+**4.1 Qu'est-ce qu'un Boarding ? Pourquoi le nœud du graphe de recherche est-il une paire (arrêt, ligne) et pas simplement un arrêt ? Donnez un exemple où ça change le résultat.**
 
 Réponse: Un boarding c'est l'état d'un des passager qui est dans un arrêt sur une ligne de bus. La raison pourquoi le noeud d'un graphe de recherche est un paire(arrêt, ligne)
 c'est parce que pour un arrêt changer à chaque fois de bus prend beaucoup trop de temps, donc c'est mieux de resté dans le même bus tout le long du trajet
 
 
-4.2 Comment TripPlanner.toRides transforme-t-il une suite de Boarding en une liste de BusRide ?
+**4.2 Comment TripPlanner.toRides transforme-t-il une suite de Boarding en une liste de BusRide ?**
 
 Réponse: La façon dont TripPlanner.toRides transforme la suite de Boarding en une liste de BusRide c'est groupent tout ensemble par ligne consécutive
  
   
-4.3 Pourquoi Ride est-elle une interface sealed ? Où le projet profite-t-il du switch sur ses deux implémentations ?
+**4.3 Pourquoi Ride est-elle une interface sealed ? Où le projet profite-t-il du switch sur ses deux implémentations ?**
 
 Réponse: La raison pourquoi Ride est une interface sealed c'est parce que ca permet de limiter explicitement les types de trajets.
 Le projet profit du switch dans tout ce qui touche les coûts et tout ce qui touche l'itinéraire.
 
-4.4 Pourquoi les tarifs (Fares) sont-ils en cents dans un long ? Donnez un exemple d'erreur que causerait un double.
+**4.4 Pourquoi les tarifs (Fares) sont-ils en cents dans un long ? Donnez un exemple d'erreur que causerait un double.**
 
 Réponse: Pour avoir des résultats qui saute au yeux et qui son exacte.
 
+</details>
 
-5. agent — les acteurs
+<details>
+<summary><b>5. <code>agent</code> — les acteurs</b></summary>
 
-5.1. Que fait un Bus quand il arrive à un terminus ? Suivez update et departToNextNode.
+**5.1. Que fait un Bus quand il arrive à un terminus ? Suivez update et departToNextNode.**
 
 Réponse: Ce que fait un Bus quand il arrive au terminus il fait son temps d'arrêt ensuite il fait un demi-tour.
 
-5.2  Dessinez la machine à états d'un Customer (WAITING, ASSIGNED, IN_TRANSIT, ARRIVED) : quelles méthodes font passer d'un état à l'autre, et qui les appelle (le client ou l'Uber) ?
+**5.2  Dessinez la machine à états d'un Customer (WAITING, ASSIGNED, IN_TRANSIT, ARRIVED) : quelles méthodes font passer d'un état à l'autre, et qui les appelle (le client ou l'Uber) ?**
 
 
 Réponse: WAITING -> (on assigne le bon véhicule qu'on a besoin) -> ASSIGNED -> (ca c'est pour s'occuper de ceux qui monte dans le véhicule) -> IN_TRANSIT -> (il arrive et débarque du véhicule à la destination) -> ARRIVED
 
 
-5.3  Bus et Uber possèdent un Movement au lieu d'hériter d'une classe Vehicle. Qu'est-ce que la composition apporte ici ? Qu'est-ce qu'on perdrait avec l'héritage ?
+**5.3  Bus et Uber possèdent un Movement au lieu d'hériter d'une classe Vehicle. Qu'est-ce que la composition apporte ici ? Qu'est-ce qu'on perdrait avec l'héritage ?**
 
 Réponse: Bus et Uber possèdent un Movement au lieu d'hériter d'une cLasse Vehicle, cette composition apporte permet de réutiliser le code pour les déplacements.
 Si on utilisait l'héritage cela serait très damagable pour le code car ca briserais les sous-classes.
 
 
-5.4  Expliquez la boucle de Bus.tryBoard(). Que se passerait-il avec if (passengers < capacity) passengers++; si deux clients montent en même temps ? Faites le scénario pas à pas.
+**5.4  Expliquez la boucle de Bus.tryBoard(). Que se passerait-il avec if (passengers < capacity) passengers++; si deux clients montent en même temps ? Faites le scénario pas à pas.**
 
 Réponse: La boucle Bus.tryBoard(), elle regarde si le bus est pleins, ca écrit seated + 1 quand le bus n'est pas pleins et qu'il y a un passager qui veut rentrer
 
-5.5  Même question pour Customer.tryClaim() et deux Uber.
+**5.5  Même question pour Customer.tryClaim() et deux Uber.**
 
 Réponse: La boucle Customer.tryClaim(), elle regarde si le uber est pleins, s'il n'est pas pleins, ca assigne la personna au uber
 
-5.6  À quoi servent VehicleView et CustomerView ? Pourquoi l'interface ne lit-elle pas directement les Bus ?
+**5.6  À quoi servent VehicleView et CustomerView ? Pourquoi l'interface ne lit-elle pas directement les Bus ?**
 
 Réponse: VehicleView et CustomerView servent à transporter les données de l'interface doit afficher. La raison pour laquelle
 l'interface ne lit pas directement les Bus est qu'on peut changer le code sans briser tout ce qui est afficher, ca permet aussi de cacher les données sensibles,
 rendre les échanges plus faciles entre chaque champs et aussi ca permet de découper l'architecture en plusieur morceaux, comme base de donner, frontend et backend
 
+</details>
+
+<details>
+<summary><b>6. <code>metrics</code> — les compteurs</b></summary>
+
+**1. Pourquoi `compteur++` sur un `long` perd-il des mises à jour quand plusieurs threads l'exécutent ? Décomposez l'instruction en étapes.**
+
+`compteur++` n'est pas une seule action. Java la fait en 3 étapes :
+
+1. **Lire** la valeur de `compteur` dans la mémoire.
+2. **Ajouter 1** à cette valeur.
+3. **Écrire** le résultat dans `compteur`.
+
+Un autre thread peut passer entre ces étapes. Exemple avec `compteur = 10` :
+
+| Étape | Thread A | Thread B | `compteur` |
+|---|---|---|---|
+| 1 | lit 10 | | 10 |
+| 2 | | lit 10 | 10 |
+| 3 | ajoute 1, donc 11 | ajoute 1, donc 11 | 10 |
+| 4 | écrit 11 | | 11 |
+| 5 | | écrit 11 | 11 |
+
+Les deux threads ont fait `++`, mais le compteur vaut **11 au lieu de 12** : une mise à jour est perdue. C'est la « race n° 3 » du README de `metrics`.
+
+**2. Pourquoi `LongAdder` plutôt que `AtomicLong` ici ? Dans quel cas `AtomicLong` serait-il meilleur ?**
+
+Dans `Metrics`, beaucoup de threads écrivent et l'interface lit rarement. `LongAdder` répartit les écritures sur plusieurs cellules au lieu que tous les threads se battent pour une seule (Javadoc de `Metrics.java`).
+
+`AtomicLong` est meilleur quand on lit souvent, ou quand on a besoin de la valeur exacte pour décider. Par exemple, pour garder la plus longue attente avec `accumulateAndGet` (le `TODO Q1` de `Metrics.java`).
+
+**3. Expérience : lancez `MetricsRaceTest` et `BoardingRaceTest`. Remplacez temporairement le `LongAdder` de `delivered` par un `long` et relancez : que voyez-vous ? (Remettez le code ensuite.)**
+
+Avec le code d'origine (`LongAdder`), les deux tests passent.
+
+On a ensuite remplacé `delivered` par un `long` dans `Metrics.java` (`private long delivered;`, `delivered++;`, et `delivered` à la place de `delivered.sum()`), puis relancé les tests 3 fois :
+
+- `MetricsRaceTest` échoue à chaque fois à la ligne `assertEquals(expected, metrics.delivered())`. Il attend `800000`, mais obtient seulement entre environ 400 000 et 475 000. Il manque presque la moitié des livraisons, et le nombre change à chaque essai.
+- `BoardingRaceTest` reste vert, parce qu'il teste `Bus.tryBoard()` et pas `Metrics`.
+
+C'est la perte de mises à jour de la question 1 : plusieurs threads font `delivered++` en même temps et s'écrasent. On a ensuite remis le `LongAdder`, et les deux tests repassent.
+
+</details>
+
+<details>
+<summary><b>8. <code>ui</code> — l'interface</b></summary>
+
+**1. Pourquoi la ville est-elle dessinée une seule fois dans une image (`MapRenderer`) ? Que se passerait-il si on redessinait les 1 000 tronçons 60 fois par seconde ?**
+
+La carte ne bouge jamais. On la dessine **une seule fois** comme une photo (`MapRenderer.render()`). Ensuite, à chaque image, on colle seulement cette photo à l'écran.
+
+Si on redessinait les 1 000 tronçons 60 fois par seconde, ça ferait environ 60 000 dessins par seconde pour une image qui ne change pas. Le programme travaillerait pour rien et pourrait devenir lent.
+
+**2. Comment `SimulationPanel` rend-il le mouvement fluide alors que le moteur ne tourne qu'à 20 ticks par seconde ? Trouvez le calcul d'`alpha`.**
+
+L'écran se redessine environ 60 fois par seconde, mais le moteur ne donne une nouvelle position que 20 fois par seconde. Entre deux positions, `SimulationPanel.drawVehicles()` place le véhicule **entre** l'ancienne et la nouvelle position.
+
+`alpha` dit **où on en est** dans le tick :
+
+```java
+double alpha = Math.clamp(
+        (double) (System.nanoTime() - snapshot.publishedAtNanos()) / snapshot.tickPeriodNanos(), 0.0, 1.0);
+```
+
+C'est le temps écoulé depuis le dernier tick, divisé par la durée d'un tick, donc un nombre entre 0 et 1 :
+
+- `alpha = 0` : le véhicule est à l'ancienne position ;
+- `alpha = 0.5` : il est à mi-chemin ;
+- `alpha = 1` : il est à la nouvelle position.
+
+Le véhicule avance donc un peu à chaque image, au lieu de sauter d'un coup.
+
+**3. Qui appelle `DashboardPanel.refresh()`, sur quel thread, et à quelle fréquence ?**
+
+- **Qui :** un minuteur, `javax.swing.Timer`, créé dans `MainWindow`.
+- **Sur quel thread :** le thread de l'interface Swing (l'EDT).
+- **À quelle fréquence :** toutes les 16 ms (`FRAME_MILLIS = 16`), donc environ 60 fois par seconde.
+
+**4. Où afficheriez-vous une nouvelle statistique ? Suivez le chemin complet : `Metrics` → `Snapshot.capture` → `Snapshot.Stats` → `StudentPanel`.**
+
+La statistique passe par 4 endroits :
+
+1. **`Metrics.java`** : on **compte** la statistique, par exemple avec un `LongAdder`.
+2. **`Snapshot.capture()`** (`Snapshot.java`) : à la fin de chaque tick, on **lit** ce compteur.
+3. **`Snapshot.Stats`** (même fichier) : on **range** la valeur dans un nouveau champ de `Stats`.
+4. **`StudentPanel.refresh()`** : on **affiche** la valeur avec une nouvelle ligne dans la boîte « Vos fonctionnalités ».
+
+L'interface ne lit que le dernier `Snapshot` publié par le moteur. Elle ne touche jamais aux agents : elle ne peut donc pas voir un monde « à moitié mis à jour » (règle d'or du README de `ui`).
+
+</details>
+
+<details>
+<summary><b>9. <code>map</code> — la génération et SQLite</b></summary>
+
+**1. Expliquez l'échantillonnage de Poisson de `RoadLayout.sampleIntersections`. Pourquoi les intersections ne forment-elles pas d'amas ?**
+
+1. On tire un point au hasard dans la carte, sans compter une marge de 150 px au bord (`MARGIN`).
+2. On le garde **seulement s'il est assez loin de tous les points déjà gardés**, à au moins `city.intersectionSpacing()`.
+3. Sinon, on le jette.
+4. On recommence 30 000 fois (`SAMPLING_ATTEMPTS`).
+
+Il n'y a pas d'amas, parce que deux intersections ne peuvent jamais être plus proches que `intersectionSpacing`. Un point tiré trop près d'un autre est toujours rejeté.
+
+**2. En une phrase, quelle règle décide si deux intersections sont reliées par une route (`RoadLayout.gabrielGraph`) ? Lisez ensuite les tests `graphIsConnected` et `roadsNeverCrossOutsideIntersections` de `MapGeneratorTest` : que vérifient-ils, et comment ?**
+
+**La règle :** A et B sont reliées si **aucune autre intersection n'est dans le cercle qui a [A, B] comme diamètre**.
+
+**Les tests :**
+
+- **`graphIsConnected`** vérifie qu'on peut aller de n'importe quelle intersection à n'importe quelle autre. Il part de l'intersection 0 et visite les voisines, puis leurs voisines, et ainsi de suite. À la fin, il vérifie qu'il a visité **toutes** les intersections.
+- **`roadsNeverCrossOutsideIntersections`** vérifie que deux routes ne se croisent jamais en dehors d'une intersection. Il prend chaque paire de routes sans bout commun et vérifie avec `properlyIntersect` qu'elles ne se coupent pas.
+
+**3. Quand `transit.db` est-il régénéré ? Qu'est-ce que l'« empreinte » stockée dans la table `meta` ?**
+
+`meta` est une table de `transit.db`. Elle contient l'empreinte, la largeur et la hauteur de la carte (`MapStore.save()`).
+
+L'**empreinte** est un texte qui contient :
+
+- la version du schéma (`SCHEMA_VERSION`) ;
+- la graine (`seed`) ;
+- les réglages de la ville (`city.*`).
+
+Au démarrage, `MapStore.loadOrGenerate` compare l'empreinte de la base avec celle des réglages actuels :
+
+- **pareilles** : on relit la carte depuis `transit.db` ;
+- **différentes**, ou base inexistante : on **régénère** la carte et on l'enregistre.
+
+En pratique, changer la graine ou une clé `city.*` régénère la carte.
+
+**4. Pourquoi la simulation ne fait-elle aucun accès à SQLite pendant qu'elle tourne ?**
+
+La carte ne change jamais pendant la simulation. On la lit **une seule fois au démarrage** et on la garde en mémoire (`CityMap`). La mémoire est beaucoup plus rapide que le disque. Si le moteur lisait la base à chaque tick, jusqu'à 320 fois par seconde, la simulation serait lente.
+
+</details>
+
+<details>
+<summary><b>10. Questions transversales</b></summary>
+
+**1. Dessinez le graphe des dépendances entre les 9 paquetages. Pourquoi aucune flèche ne remonte-t-elle vers `ui` ?**
+
+Une flèche A → B veut dire « A utilise B ». On les a vérifiées avec les `import` du code :
+
+```mermaid
+graph TD
+  ui[ui] --> engine[engine]
+  ui --> agent[agent]
+  ui --> trip[trip]
+  ui --> model[model]
+  ui --> settings[settings]
+  engine --> agent
+  engine --> trip
+  engine --> metrics[metrics]
+  engine --> model
+  engine --> settings
+  agent --> trip
+  agent --> metrics
+  agent --> model
+  trip --> graphe[graph]
+  trip --> model
+  trip --> settings
+  carte[map] --> graphe
+  carte --> model
+  carte --> settings
+  metrics --> model
+```
+
+`graph`, `model` et `settings` n'ont aucune dépendance, mais les autres paquetages dépendent d'eux.
+
+**Pourquoi aucune flèche ne remonte vers `ui` :** c'est la règle « Dépendances à sens unique » de `ETUDIANTS.md`. `ui` connaît le moteur, mais le moteur ne connaît jamais `ui`. Le moteur publie un `Snapshot`, et c'est `ui` qui vient le lire. On peut donc tester le moteur sans ouvrir de fenêtre.
+
+**2. Choisissez une classe que vous trouvez bien écrite et une que vous trouvez difficile à lire. Justifiez avec les règles de clean code de `ETUDIANTS.md`.**
+
+**Bien écrite : `settings/Keys.java`**
+
+- Une classe = une idée : elle fait une seule chose, lire les réglages et vérifier qu'ils sont valides. Le Javadoc le dit : « Lit dans les propriétés des valeurs typées et vérifiées (plage), avec des messages d'erreur qui nomment la clé ».
+- Elle est courte (46 lignes), et ses méthodes sont petites, avec des noms clairs : `integer()`, `decimal()`, `raw()` et `check()`.
+- Les messages d'erreur nomment la clé fautive et la plage permise, par exemple `fleet.busCapacity = 0 : hors plage [1 .. 100]`. On sait tout de suite quoi corriger.
+
+**Difficile à lire : `ui/DashboardPanel.java`**
+
+- Une classe = une idée : `refresh()` fait plusieurs choses à la fois. Elle calcule l'heure, mesure le rythme du moteur, met à jour les statistiques et rafraîchit 4 autres panneaux (`fares`, `fleet`, `uberQueue`, `student`).
+- Pas de nombre magique : `1440`, `60`, `24`, `1_000_000_000L` et `1e9` n'ont pas de nom. Il faut deviner que 1440 est le nombre de minutes dans une journée, et que `1_000_000_000L` est le nombre de nanosecondes dans une seconde.
+
+**3. Si vous deviez ajouter un troisième mode de transport (vélo en libre-service), quelles classes faudrait-il créer ou modifier ?**
+
+**À créer :**
+
+- `trip/BikeRide.java` : une course à vélo, comme `BusRide` et `UberRide`.
+- `agent/Bike.java` : un vélo. Comme `Bus` et `Uber`, il posséderait un `Movement` pour se déplacer.
+
+**À modifier :**
+
+- `trip/Ride.java` : ajouter `BikeRide` à `permits BusRide, UberRide`. Sinon, Java refuse qu'une autre classe soit un `Ride`.
+- `engine/CustomerSpawner.java` : décider quand un client prend le vélo. C'est là que chaque client reçoit aujourd'hui un trajet en bus ou en Uber.
+- `agent/Customer.java` : gérer le cas où la course du client est un `BikeRide`.
+- `engine/Simulation.java` : créer la liste des vélos et les faire avancer à chaque tick.
+- `settings/Settings.java` et `simulation.properties` : ajouter le nombre de vélos et leur prix.
+- `trip/Fares.java` et `metrics/Metrics.java` : calculer le prix d'une course à vélo et compter les recettes.
+- `engine/Snapshot.java` : ajouter les vélos dans le `Snapshot`, pour que l'interface puisse les voir.
+- `ui/VehicleRenderer.java`, `ui/Palette.java` et `ui/FaresSection.java` : dessiner les vélos, leur donner une couleur et afficher leurs recettes.
+
+</details>
 
 ## C. Développement
 
