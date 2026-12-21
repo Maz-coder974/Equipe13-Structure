@@ -416,6 +416,59 @@ C'est la perte de mises à jour de la question 1 : plusieurs threads font `deliv
 </details>
 
 <details>
+<summary><b>7. <code>engine</code> — le moteur</b></summary>
+
+**7.1. Décrivez les 4 phases d'un tick dans Simulation.tick(). Lesquelles sont parallèles ? Pourquoi seulement celles-là ?**
+
+Réponse: La première phases est le Bus, elle sert à montrer les bus qui avance sur leur trajet et faire la mise à jour de la liste.
+La deuxième c'est le Uber, c'est la liste des clients qui son en attente d'un uber.
+La troisième c'est Clients, ça c'est les gens qui attendent
+Le quatrième c'est le Bilan ca c'est les clients qui on finent leur trajet qu'on enlève
+Ceux qui son parallèles c'est le Uber et les clients, la raison c'est que le trajet et les arrêt des bus ne bouge jamais et le bilan c'est juste
+qu'on enlève ceux qui on fini, alors que le Uber et Clien son au même moment, car ils son en compétition entre eux
+
+
+**7.2. Comment la boucle de Simulation.run() garde-t-elle un rythme fixe ? Que fait-elle quand elle prend du retard (MAX_LAG_NANOS) ?**
+
+Réponse: La façon dont la boucle Simulatio.run fonctionne pour garder le rythme fixe et qu'elle fait juste calculer l'heure de quand le prochain tick va avoir lieu
+ensuite ca patiente pour voir ce qui diffèrent avec LockSupport.parkNanos. Si le lag est plus grand que 250 milliseconde elle met nextTick à l'heure actuel.
+
+**7.3. Comment le « rythme du moteur » du tableau de bord est-il mesuré ? Que signifie un rythme sous la cible ?**
+
+Réponse: La façon dont le rythme moteur est calculé c'est à la seconde. 
+Ce que signifie rythme sous cible c'est que la demande est trop rapide pour le moteur du threads
+
+**7.4.  Expérience : posez un point d'arrêt dans Customer.update et lancez en mode Debug. Dans le panneau Threads, quels threads voyez-vous ? Lequel exécute ce code ?**
+
+Réponse: Le threads que nous voyons est simulation-engine
+
+**7.5. Faites un tableau des structures partagées (Bus.passengers, Customer.state, les compteurs de Metrics, Simulation.snapshot, la vitesse et la pause) : 
+     pour chacune, quels threads écrivent, quels threads lisent, et quel mécanisme rend l'accès sûr (AtomicInteger, AtomicReference, LongAdder, volatile, immuabilité) ?**
+
+```text
+Structure partagées      threads qui écrivent                threads qui lisent                                        mécanisme
+
+Bus.passengers           Workers parallèles(ForkJoinPool)    Workers, simulation-engine et interface utilisateur       AtomiqueInteger
+
+Customer.state           Workers parallèles(ForkJoinPool)    Workers, simulation-engine et interface utilisateur       AtomiqueReference
+
+compteurs de Metrics     Workers parallèles(ForkJoinPool)    simulation-engine et UI                                   LongAdder
+
+vitesse                  simulation-engine                   UI                                                        Immuabilité
+
+pause                    UI                                  simulation-engine                                         volatile
+```
+
+
+**7.6. Le champ snapshot de Simulation est volatile, mais les objets Snapshot ne sont jamais verrouillés. Pourquoi est-ce suffisant ? 
+     Que pourrait voir l'interface si le champ n'était pas volatile, ou si Snapshot était modifiable ?**
+
+Réponse: Le volatile ca assure que la nouvelle référence est pour l'UI. Si nous n'avons pas de champs volatile l'ui va bug en étant retard ou il sera gelé.
+Si le snapshot était modifiable cela va créer pleins de donnée qui crash, qui son mélangé, etc... Bref cela va créer un bordel monstre.
+
+</details>
+
+<details>
 <summary><b>8. <code>ui</code> — l'interface</b></summary>
 
 **1. Pourquoi la ville est-elle dessinée une seule fois dans une image (`MapRenderer`) ? Que se passerait-il si on redessinait les 1 000 tronçons 60 fois par seconde ?**
@@ -573,59 +626,6 @@ graph TD
 - `ui/VehicleRenderer.java`, `ui/Palette.java` et `ui/FaresSection.java` : dessiner les vélos, leur donner une couleur et afficher leurs recettes.
 
 </details>
-
-
-
-
-
-
-7. engine — le moteur 
-
-7.1. Décrivez les 4 phases d'un tick dans Simulation.tick(). Lesquelles sont parallèles ? Pourquoi seulement celles-là ?
-
-Réponse: La première phases est le Bus, elle sert à montrer les bus qui avance sur leur trajet et faire la mise à jour de la liste.
-La deuxième c'est le Uber, c'est la liste des clients qui son en attente d'un uber.
-La troisième c'est Clients, ça c'est les gens qui attendent
-Le quatrième c'est le Bilan ca c'est les clients qui on finent leur trajet qu'on enlève
-Ceux qui son parallèles c'est le Uber et les clients, la raison c'est que le trajet et les arrêt des bus ne bouge jamais et le bilan c'est juste
-qu'on enlève ceux qui on fini, alors que le Uber et Clien son au même moment, car ils son en compétition entre eux
-
-
-7.2. Comment la boucle de Simulation.run() garde-t-elle un rythme fixe ? Que fait-elle quand elle prend du retard (MAX_LAG_NANOS) ?
-
-Réponse: La façon dont la boucle Simulatio.run fonctionne pour garder le rythme fixe et qu'elle fait juste calculer l'heure de quand le prochain tick va avoir lieu
-ensuite ca patiente pour voir ce qui diffèrent avec LockSupport.parkNanos. Si le lag est plus grand que 250 milliseconde elle met nextTick à l'heure actuel.
-
-7.3. Comment le « rythme du moteur » du tableau de bord est-il mesuré ? Que signifie un rythme sous la cible ?
-
-Réponse: La façon dont le rythme moteur est calculé c'est à la seconde. 
-Ce que signifie rythme sous cible c'est que la demande est trop rapide pour le moteur du threads
-
-7.4.  Expérience : posez un point d'arrêt dans Customer.update et lancez en mode Debug. Dans le panneau Threads, quels threads voyez-vous ? Lequel exécute ce code ?
-
-Réponse: Le threads que nous voyons est simulation-engine
-
-7.5. Faites un tableau des structures partagées (Bus.passengers, Customer.state, les compteurs de Metrics, Simulation.snapshot, la vitesse et la pause) : 
-     pour chacune, quels threads écrivent, quels threads lisent, et quel mécanisme rend l'accès sûr (AtomicInteger, AtomicReference, LongAdder, volatile, immuabilité) ?
-
-Structure partagées      threads qui écrivent                threads qui lisent                                        mécanisme
-
-Bus.passengers           Workers parallèles(ForkJoinPool)    Workers, simulation-engine et interface utilisateur       AtomiqueInteger
-
-Customer.state           Workers parallèles(ForkJoinPool)    Workers, simulation-engine et interface utilisateur       AtomiqueReference
-
-compteurs de Metrics     Workers parallèles(ForkJoinPool)    simulation-engine et UI                                   LongAdder
-
-vitesse                  simulation-engine                   UI                                                        Immuabilité
-
-pause                    UI                                  simulation-engine                                         volatile
-
-
-7.6. Le champ snapshot de Simulation est volatile, mais les objets Snapshot ne sont jamais verrouillés. Pourquoi est-ce suffisant ? 
-     Que pourrait voir l'interface si le champ n'était pas volatile, ou si Snapshot était modifiable ?
-
-Réponse: Le volatile ca assure que la nouvelle référence est pour l'UI. Si nous n'avons pas de champs volatile l'ui va bug en étant retard ou il sera gelé.
-Si le snapshot était modifiable cela va créer pleins de donnée qui crash, qui son mélangé, etc... Bref cela va créer un bordel monstre.
 
 
 ## C. Développement
