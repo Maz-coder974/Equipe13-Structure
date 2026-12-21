@@ -650,7 +650,7 @@ graph TD
 
 **Pourquoi un record comme clé :** un `record` compare son contenu dans `equals` et `hashCode`. Un `int[]` compare son adresse : deux tableaux `{3, 7}` seraient deux clés différentes.
 
-**Complexité :** une recherche dans le cache coûte O(1) en moyenne, au lieu d'un Dijkstra en O((V + E) log V) à chaque appel.
+**Complexité :** une recherche dans le cache coûte O(1) en moyenne, au lieu de relancer Dijkstra à chaque appel.
 
 **Combien de paires et de mémoire :** avec 51 arrêts, il y a au maximum 51 × 51 = 2 601 paires. La mémoire est en O(n), avec n le nombre de paires déjà mémorisées : chaque entrée garde une clé `StopPair` et sa liste de `BusRide`. Le cache a donc au plus 2 601 entrées.
 
@@ -664,6 +664,37 @@ graph TD
 | Avec cache | 54 ms |
 
 Le cache rend `planByBus` environ 2 fois plus rapide. Le gain n'est pas plus grand parce qu'il y a 2 601 paires possibles : sur 10 000 tirages, Dijkstra tourne encore la première fois que chaque paire apparaît.
+
+</details>
+
+<details>
+<summary><b>Q14 (★★★) — La route des Uber par parcours en largeur</b> — fait par Ayoub</summary>
+
+**Ce qui a été fait :** dans `Roads` (sous `// FAIT Q14`), la nouvelle méthode `bfsRoute(map, from, to)` fait un parcours en largeur avec une `ArrayDeque`. Un tableau `int[] previous`, rempli de -1 au départ, garde le prédécesseur de chaque nœud. Un nœud est marqué quand on l'ajoute à la file, pour ne jamais l'y mettre deux fois. Dès que `to` est atteint, `pathTo` remonte les prédécesseurs jusqu'à `from` et inverse le chemin (`Collections.reverse`). Si `from == to`, le chemin est `[from]`. `fastestRoute` appelle maintenant `bfsRoute`, donc les Uber l'utilisent. L'ancien code (Dijkstra) est gardé dans `dijkstraRoute` pour comparer.
+
+**Pourquoi le BFS trouve un plus court chemin seulement si toutes les arêtes ont le même coût :** le BFS visite les nœuds par nombre de tronçons : d'abord ceux à 1 tronçon, puis à 2, etc. Le premier chemin qui atteint `to` a donc le moins de tronçons. Quand chaque tronçon coûte 1 minute, moins de tronçons veut dire moins de temps. Si les coûts sont différents, le chemin avec le moins de tronçons n'est plus forcément le moins cher.
+
+**Exemple où il se tromperait :** trois nœuds A, B et C, avec A → B direct qui coûte 10, et A → C puis C → B qui coûtent 1 chacun. Le BFS choisit A → B (1 tronçon, coût 10). Dijkstra choisit A → C → B (2 tronçons, coût 2).
+
+**Complexité :**
+
+- BFS : O(n), avec n le nombre de nœuds : chaque nœud entre une seule fois dans la file.
+- Dijkstra : O(n log n), à cause de la `PriorityQueue`.
+
+Les routes ne se croisent jamais (graphe planaire, vérifié par le test `roadsNeverCrossOutsideIntersections`), donc il y a au plus 3n tronçons : ici, 917 tronçons pour 811 nœuds. C'est pour ça que les tronçons ne changent pas l'ordre de grandeur.
+
+**Vérifications et mesure** (ville par défaut, 811 nœuds, trajets tirés au hasard avec la graine 42) :
+
+- Sur 100 trajets, le chemin du BFS a le même nombre de nœuds que celui de Dijkstra : 100 / 100.
+- Sur `TestMaps.street()`, la route de 4 à 0 est `[4, 2, 1, 0]`.
+- `UberTest` et tous les autres tests restent verts.
+
+| | Temps pour 1 000 routes |
+|---|---|
+| Dijkstra | 76 ms |
+| BFS | 20 ms |
+
+Le BFS est environ 3,8 fois plus rapide ici : il n'a pas de `PriorityQueue` à trier, et il s'arrête dès qu'il atteint `to`.
 
 </details>
 
