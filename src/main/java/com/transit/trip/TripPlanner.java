@@ -36,7 +36,13 @@ public final class TripPlanner {
     private record StopPair(int origin, int destination) {
     }
 
-    /** Les trajets déjà calculés. {@link ConcurrentHashMap} pour rester sûr si plusieurs threads appellent {@link #planByBus}. */
+    /**
+     * Les trajets déjà calculés.
+     *
+     * <p>Correctif du bug de concurrence : avant, c'était une {@code HashMap}, qui lançait
+     * {@code ConcurrentModificationException} quand plusieurs threads appelaient {@link #planByBus}
+     * en même temps. {@link ConcurrentHashMap} gère les accès simultanés sans erreur.
+     */
     private final Map<StopPair, List<BusRide>> routeCache = new ConcurrentHashMap<>();
 
     /**
@@ -47,6 +53,7 @@ public final class TripPlanner {
      *         une liste vide si c'est le même arrêt, si ce ne sont pas des arrêts, ou s'ils ne sont pas reliés
      */
     public List<BusRide> planByBus(int origin, int destination) {
+        // computeIfAbsent sur ConcurrentHashMap reste sûr même si plusieurs threads calculent une paire en même temps
         return routeCache.computeIfAbsent(new StopPair(origin, destination), pair -> findRoute(pair.origin(), pair.destination()));
     }
 

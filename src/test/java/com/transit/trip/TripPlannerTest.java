@@ -87,14 +87,18 @@ class TripPlannerTest {
 
     @Test
     void planByBusIsThreadSafeAcrossConcurrentCalls() throws Exception {
+        // Préparer (Arrange) : un seul TripPlanner partagé entre 8 threads
         CityMap map = TestMaps.defaultCity();
         TripPlanner planner = new TripPlanner(map, TRANSFER_MINUTES);
         List<Integer> stops = map.intersectionIds().stream().filter(map::isStop).toList();
         int threads = 8;
+        // Les deux barrières font démarrer tous les threads exactement au même moment pour provoquer la race
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
+        // Liste thread-safe pour recueillir les exceptions levées dans les threads
         List<Throwable> failures = new CopyOnWriteArrayList<>();
 
+        // Agir (Act) : chaque thread demande toutes les paires d'arrêts dans un ordre différent
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
             List<Future<?>> tasks = new ArrayList<>();
             for (int t = 0; t < threads; t++) {
@@ -102,7 +106,7 @@ class TripPlannerTest {
                 tasks.add(pool.submit(() -> {
                     ready.countDown();
                     try {
-                        start.await();
+                        start.await(); // attend le feu vert commun
                         for (int i = 0; i < stops.size(); i++) {
                             int origin = stops.get((i + offset) % stops.size());
                             for (int j = 0; j < stops.size(); j++) {
@@ -111,16 +115,18 @@ class TripPlannerTest {
                             }
                         }
                     } catch (Throwable e) {
-                        failures.add(e);
+                        failures.add(e); // avec HashMap : ConcurrentModificationException
                     }
                 }));
             }
-            ready.await();
-            start.countDown();
+            ready.await();    // attend que les 8 threads soient prêts
+            start.countDown(); // lance les 8 threads en même temps
             for (Future<?> task : tasks) {
-                task.get();
+                task.get(); // attend la fin de chaque thread
             }
         }
+
+        // Vérifier (Assert) : aucune erreur concurrente ne doit se produire
         assertTrue(failures.isEmpty(), "Erreurs concurrentes dans planByBus : " + failures);
     }
 }
