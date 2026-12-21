@@ -223,34 +223,57 @@ Pour l'arrêt la méthode que CityMap reconnaît est isStop(int nodeId), pour ar
 1.4. Expérience : avec le débogueur, arrêtez-vous à la fin du constructeur de CityMap dans le scénario par défaut. 
      Combien de nœuds ? Quel est le degré du nœud 0 ?
 
-Le nombre de Noeud est de 811 et le degré du noeud 0 est de 5 voisin qui son 80, 83, 87, 91, 95
+Réponse: Le nombre de Noeud est de 811 et le degré du noeud 0 est de 5 voisin qui son 80, 83, 87, 91, 95
 
 
 3. graph — Dijkstra générique
 
 3.1.Expliquez le rôle de la PriorityQueue dans ShortestPath.find. Que contient chaque entrée ?
 
-Le rôle de PriorityQueue dans shortestPath.find est de sélectionner à chaque itération le prochain noeud
+Réponse: Le rôle de PriorityQueue dans shortestPath.find est de sélectionner à chaque itération le prochain noeud
 qui a le coût cumulé le plus petit. Chaque entré contient l'id du noeud et le coût cumulé
   
   
 3.2. Que sont les entrées « périmées » (stale) ? Pourquoi les ignorer plutôt que de les retirer de la file ?
 
-Une entrées « périmées » c'est un ancien noeud qui était le meilleur mais qui maintenant ne les plus. La raison pourquoi c'est mieux de les ignorer plutôt que de les
+Réponse: Une entrées « périmées » c'est un ancien noeud qui était le meilleur mais qui maintenant ne les plus. La raison pourquoi c'est mieux de les ignorer plutôt que de les
 retirer de la file est parce que ca un coût énorme pour retirer, à chaque fois il faut utiliser une notation en O(n) 
 ce qui est assez long et aussi c'est plus simple et sécuritaire à faire.
 
     
 3.3. ShortestPath ne parle jamais de bus ni d'Uber. Trouvez ses trois utilisations dans le projet et, pour chacune, dites ce qu'est un nœud et ce que coûte un pas.
 
-Les trois utilisation de ShortestPath dans le projet son map.BusLinePlanner, trip.TripPlanner et trip.Roads. L'utilisation nommer map.BusLinePlanner
+Réponse: Les trois utilisation de ShortestPath dans le projet son map.BusLinePlanner, trip.TripPlanner et trip.Roads. L'utilisation nommer map.BusLinePlanner
 c'est une intersection du réseau, un pas ça coûte la longueur de la route. L'utilisation nommer trip.TripPlanner c'est un état bording ce qui veut dire un arrêt et une ligne et le coût
 c'est plusieur minute de trajet. L'utilisation nommer trip.Roads c'est chacun des noeuds de la route et le coût c'est 1 minute par trançon.
 
     
 3.4. Quelle est la complexité de find en fonction du nombre de nœuds et de pas ?
 
-O((V + E) log V)
+Réponse: O((V + E) log V)
+
+
+4. trip — les trajets
+
+4.1 Qu'est-ce qu'un Boarding ? Pourquoi le nœud du graphe de recherche est-il une paire (arrêt, ligne) et pas simplement un arrêt ? Donnez un exemple où ça change le résultat.
+
+Réponse: Un boarding c'est l'état d'un des passager qui est dans un arrêt sur une ligne de bus. La raison pourquoi le noeud d'un graphe de recherche est un paire(arrêt, ligne)
+c'est parce que pour un arrêt changer à chaque fois de bus prend beaucoup trop de temps, donc c'est mieux de resté dans le même bus tout le long du trajet
+
+
+4.2 Comment TripPlanner.toRides transforme-t-il une suite de Boarding en une liste de BusRide ?
+
+Réponse: La façon dont TripPlanner.toRides transforme la suite de Boarding en une liste de BusRide c'est groupent tout ensemble par ligne consécutive
+ 
+  
+4.3 Pourquoi Ride est-elle une interface sealed ? Où le projet profite-t-il du switch sur ses deux implémentations ?
+
+Réponse: La raison pourquoi Ride est une interface sealed c'est parce que ca permet de limiter explicitement les types de trajets.
+Le projet profit du switch dans tout ce qui touche les coûts et tout ce qui touche l'itinéraire.
+
+4.4 Pourquoi les tarifs (Fares) sont-ils en cents dans un long ? Donnez un exemple d'erreur que causerait un double.
+
+Pour avoir des résultats qui saute au yeux et qui son exacte.
 
 
 ## C. Développement
