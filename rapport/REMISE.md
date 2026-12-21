@@ -194,6 +194,37 @@ disponible par contre il reste 2 client dans la files
 
 ## B. Exploration
 
+1. model — les données de la ville 
+
+1.1. Comment trouve-t-on les voisins d'un nœud ? Décrivez la structure de CityMap.neighbors et expliquez les deux passes 
+     de buildAdjacency. Pourquoi ne pas utiliser une List<List<Integer>> ?
+
+Réponse: La structure de city map c'est un tabelau 2d(int[][]), donc c'est un tableau avec deux type de colone, il y a
+des lignes, des colones, chaque entrée c'est un noeud qui est son vosin par exemple Edge(a, b).
+Les deux passes de buildAdjacency c'est la première c'est le compte des nodes pour l'espace alloué et le deuxième c'est
+pour remplire les passes. La raison pour laquelle il ne faut pas utiliser List<List<Integer>> c'est pour la mémoire et pour 
+synchroniser le moteur et l'interface graphique.
+
+
+1.2. CityMap n'a aucun setter et ses listes sont copiées avec List.copyOf. Qu'est-ce que ça garantit ? 
+     Quel autre paquetage en profite, et sur quel thread ?
+
+Réponse: Ce que garanti le fait que citymap n'a aucun setter et ses listes son copiées avec List.copyOf c'est le fait que ça
+empêche la modification, le vidage et le remplacement de tout les listes après la création de CityMap et aussi ca permet au threads de lire sans
+race et condition ce qui améliore les performances. L'autre paquetage qui en profite c'est le UI et c'est sur le thread de l'interface.
+
+1.3. Quelle est la différence entre un arrêt, un arrêt de correspondance et un terminus ? 
+    Pour chacun, quelle méthode de CityMap le reconnaît ?
+
+Réponse: La différence entre arrêt, arrêt de correspondance et terminus est que pour arrêt qu'au minimum une ligne de bus fait son arrêt, pour arrêt de correspondance
+c'est un arrêt où un passager peut allez dans une autre ligne, le terminus c'est le point débart et le point de fin de chaque ligne de bus.
+Pour l'arrêt la méthode que CityMap reconnaît est isStop(int nodeId), pour arrêt de correspondance c'est quoi isTransferStop(int nodeId) et pour terminus c'est terminals()
+
+1.4. Expérience : avec le débogueur, arrêtez-vous à la fin du constructeur de CityMap dans le scénario par défaut. 
+     Combien de nœuds ? Quel est le degré du nœud 0 ?
+
+Le nombre de Noeud est de 811 et le degré du noeud 0 est de 5 voisin qui son 80, 83, 87, 91, 95
+
 ## C. Développement
 
 ## D. Tests et débogage
