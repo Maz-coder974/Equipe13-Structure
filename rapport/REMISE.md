@@ -643,4 +643,28 @@ graph TD
 
 </details>
 
+<details>
+<summary><b>Q7 (★★) — Mémoriser les itinéraires</b> — fait par Ayoub</summary>
+
+**Ce qui a été fait :** dans `TripPlanner` (sous `// FAIT Q7`), `planByBus` garde les trajets déjà calculés dans une `HashMap<StopPair, List<BusRide>>`. La clé est un `record StopPair(int origin, int destination)`. Avec `computeIfAbsent`, le premier appel pour une paire lance Dijkstra (`findRoute`), et les suivants renvoient le trajet mémorisé. La liste renvoyée est immuable (`List.copyOf`).
+
+**Pourquoi un record comme clé :** un `record` compare son contenu dans `equals` et `hashCode`. Un `int[]` compare son adresse : deux tableaux `{3, 7}` seraient deux clés différentes.
+
+**Complexité :** une recherche dans le cache coûte O(1) en moyenne, au lieu d'un Dijkstra en O((V + E) log V) à chaque appel.
+
+**Combien de paires et de mémoire :** avec 51 arrêts, il y a au maximum 51 × 51 = 2 601 paires. La mémoire est en O(n), avec n le nombre de paires déjà mémorisées : chaque entrée garde une clé `StopPair` et sa liste de `BusRide`. Le cache a donc au plus 2 601 entrées.
+
+**Thread-safe ?** Non, et ce n'est pas nécessaire ici : seul `CustomerSpawner` appelle `planByBus`, pendant la phase de bilan, sur le thread du moteur. Un seul thread écrit et lit le cache, donc une simple `HashMap` suffit.
+
+**Mesure du gain :** 10 000 appels à `planByBus` sur des paires d'arrêts tirées au hasard (graine 42), sur la ville par défaut :
+
+| | Temps pour 10 000 appels |
+|---|---|
+| Sans cache | 107 ms |
+| Avec cache | 54 ms |
+
+Le cache rend `planByBus` environ 2 fois plus rapide. Le gain n'est pas plus grand parce qu'il y a 2 601 paires possibles : sur 10 000 tirages, Dijkstra tourne encore la première fois que chaque paire apparaît.
+
+</details>
+
 ## D. Tests et débogage

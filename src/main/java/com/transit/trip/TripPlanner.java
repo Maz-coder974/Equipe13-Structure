@@ -5,7 +5,9 @@ import com.transit.model.CityMap;
 import com.transit.trip.BusNetwork.Boarding;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Planifie les trajets des clients.
@@ -28,17 +30,32 @@ public final class TripPlanner {
         this.graph = new BusNetwork(map, transferMinutes);
     }
 
-    // TODO Q7 (★★) : mémoriser les itinéraires déjà calculés (cache HashMap) — voir docs/QUESTIONS.md
+    // FAIT Q7 (★★) : mémoriser les itinéraires déjà calculés (cache HashMap) — voir docs/QUESTIONS.md
+    /** Clé du cache : un record compare son contenu dans {@code equals}/{@code hashCode}, contrairement à un {@code int[]}. */
+    private record StopPair(int origin, int destination) {
+    }
+
+    /** Les trajets déjà calculés. Rempli seulement par le thread du moteur (voir {@link #planByBus}). */
+    private final Map<StopPair, List<BusRide>> routeCache = new HashMap<>();
+
     /**
+     * Le premier appel pour une paire d'arrêts lance Dijkstra ; les suivants renvoient le trajet mémorisé.
+     * Le cache n'est pas synchronisé : seul le thread du moteur appelle cette méthode (création des clients).
+     *
      * @return les courses en bus les plus rapides de {@code origin} à {@code destination} (deux arrêts), ou
      *         une liste vide si c'est le même arrêt, si ce ne sont pas des arrêts, ou s'ils ne sont pas reliés
      */
     public List<BusRide> planByBus(int origin, int destination) {
+        return routeCache.computeIfAbsent(new StopPair(origin, destination), pair -> findRoute(pair.origin(), pair.destination()));
+    }
+
+    /** Le calcul d'avant le cache : Dijkstra sur le réseau des bus. La liste renvoyée est immuable. */
+    private List<BusRide> findRoute(int origin, int destination) {
         if (origin == destination || !map.isStop(origin) || !map.isStop(destination)) {
             return List.of();
         }
         return ShortestPath.find(graph.boardingsAt(origin), b -> b.stop() == destination, graph::steps)
-                .map(path -> toRides(path.nodes()))
+                .map(path -> List.copyOf(toRides(path.nodes())))
                 .orElse(List.of());
     }
 
