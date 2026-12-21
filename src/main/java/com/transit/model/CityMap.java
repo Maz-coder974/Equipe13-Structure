@@ -91,7 +91,49 @@ public final class CityMap {
         return Map.copyOf(index);
     }
 
-    // TODO Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+    // FAIT Q5 (★) : degré moyen, intersection la plus connectée, culs-de-sac (listes d'adjacence) — voir docs/QUESTIONS.md
+    /** Degré d'un cul-de-sac : une seule route en part. */
+    private static final int DEAD_END_DEGREE = 1;
+    /** Identifiant renvoyé quand la carte n'a aucune intersection. */
+    public static final int NO_INTERSECTION = -1;
+
+    /**
+     * Quelques chiffres sur la forme du réseau, pour les intersections seulement (un point de route a
+     * toujours deux voisins : le compter fausserait le degré moyen).
+     *
+     * @param averageDegree       nombre moyen de voisins d'une intersection
+     * @param mostConnectedId     l'intersection qui a le plus de voisins, ou {@link #NO_INTERSECTION}
+     * @param mostConnectedDegree son nombre de voisins
+     * @param deadEnds            nombre de culs-de-sac (intersections à un seul voisin)
+     */
+    public record GraphPortrait(double averageDegree, int mostConnectedId, int mostConnectedDegree, int deadEnds) {
+    }
+
+    /**
+     * Le portrait du réseau, en un seul parcours des intersections : le degré d'une intersection est
+     * la taille de son tableau de voisins, donc chaque intersection coûte O(1).
+     */
+    public GraphPortrait portrait() {
+        List<Integer> intersections = intersectionIds();
+        int totalDegree = 0;
+        int mostConnectedId = NO_INTERSECTION;
+        int mostConnectedDegree = 0;
+        int deadEnds = 0;
+        for (int id : intersections) {
+            int degree = neighbors(id).length;
+            totalDegree += degree;
+            if (degree > mostConnectedDegree) {
+                mostConnectedId = id;
+                mostConnectedDegree = degree;
+            }
+            if (degree == DEAD_END_DEGREE) {
+                deadEnds++;
+            }
+        }
+        double averageDegree = intersections.isEmpty() ? 0 : (double) totalDegree / intersections.size();
+        return new GraphPortrait(averageDegree, mostConnectedId, mostConnectedDegree, deadEnds);
+    }
+
     public int width() {
         return width;
     }

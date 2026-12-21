@@ -576,4 +576,17 @@ graph TD
 
 ## C. Développement
 
+<details>
+<summary><b>Q5 (★) — Portrait du graphe</b> — fait par Ayoub</summary>
+
+**Ce qui a été fait :** la méthode `CityMap.portrait()` (sous `// FAIT Q5`) renvoie un `CityMap.GraphPortrait`, un petit `record` qui regroupe les 4 résultats. Le résultat est affiché dans la console au démarrage, après la ligne `[Carte] …`.
+
+**Structure utilisée :** les listes d'adjacence `int[][]` de `CityMap`. La méthode parcourt une seule fois les intersections. Pour chacune, le degré est la taille de son tableau de voisins (`neighbors(id).length`) : on l'ajoute au total, on garde la plus grande, et on compte celles de degré 1 (culs-de-sac). Les points de route ne sont pas comptés, car leur degré est toujours 2.
+
+**Complexité :** O(n) en temps, avec n le nombre de nœuds : `intersectionIds()` parcourt tous les nœuds, puis la boucle passe une fois sur chaque intersection, et le degré se lit en O(1). En mémoire : O(n) au pire, pour la liste des intersections.
+
+**Pourquoi des listes d'adjacence plutôt qu'une matrice ?** Avec 811 nœuds et 917 tronçons, une matrice aurait 811 × 811 = 657 721 cases, soit environ 2,6 Mo en `int`. La plupart des cases vaudraient 0. Les listes d'adjacence ne gardent que les vrais voisins : 2 × 917 = 1 834 entiers, soit environ 7 Ko, plus un petit tableau par nœud.
+
+</details>
+
 ## D. Tests et débogage
