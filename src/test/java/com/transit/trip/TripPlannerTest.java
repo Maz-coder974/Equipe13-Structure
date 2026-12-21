@@ -5,7 +5,13 @@ import com.transit.model.BusLine;
 import com.transit.model.CityMap;
 import com.transit.model.TestMaps;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -77,5 +83,44 @@ class TripPlannerTest {
         List<Integer> lineStops = line.nodeIds().stream().filter(map::isStop).toList();
         int a = lineStops.get(0), b = lineStops.get(1);
         assertEquals(List.of(new BusRide(line.number(), a, b)), planner.planByBus(a, b));
+    }
+
+    @Test
+    void planByBusIsThreadSafeAcrossConcurrentCalls() throws Exception {
+        CityMap map = TestMaps.defaultCity();
+        TripPlanner planner = new TripPlanner(map, TRANSFER_MINUTES);
+        List<Integer> stops = map.intersectionIds().stream().filter(map::isStop).toList();
+        int threads = 8;
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Throwable> failures = new CopyOnWriteArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            List<Future<?>> tasks = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                int offset = t;
+                tasks.add(pool.submit(() -> {
+                    ready.countDown();
+                    try {
+                        start.await();
+                        for (int i = 0; i < stops.size(); i++) {
+                            int origin = stops.get((i + offset) % stops.size());
+                            for (int j = 0; j < stops.size(); j++) {
+                                int destination = stops.get((j + offset * 3) % stops.size());
+                                planner.planByBus(origin, destination);
+                            }
+                        }
+                    } catch (Throwable e) {
+                        failures.add(e);
+                    }
+                }));
+            }
+            ready.await();
+            start.countDown();
+            for (Future<?> task : tasks) {
+                task.get();
+            }
+        }
+        assertTrue(failures.isEmpty(), "Erreurs concurrentes dans planByBus : " + failures);
     }
 }

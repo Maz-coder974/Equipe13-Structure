@@ -5,9 +5,9 @@ import com.transit.model.CityMap;
 import com.transit.trip.BusNetwork.Boarding;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Planifie les trajets des clients.
@@ -15,7 +15,8 @@ import java.util.Map;
  * <p>En bus : Dijkstra sur le {@link BusNetwork}, puis les arrêts consécutifs sur une même ligne sont
  * regroupés en {@link BusRide} : une par ligne empruntée.
  *
- * <p>Immuable une fois construit : on peut l'appeler depuis n'importe quel thread.
+ * <p>Thread-safe une fois construit : le cache d'itinéraires est une {@link ConcurrentHashMap},
+ * donc on peut appeler {@link #planByBus(int, int)} depuis n'importe quel thread.
  */
 public final class TripPlanner {
 
@@ -35,12 +36,12 @@ public final class TripPlanner {
     private record StopPair(int origin, int destination) {
     }
 
-    /** Les trajets déjà calculés. Rempli seulement par le thread du moteur (voir {@link #planByBus}). */
-    private final Map<StopPair, List<BusRide>> routeCache = new HashMap<>();
+    /** Les trajets déjà calculés. {@link ConcurrentHashMap} pour rester sûr si plusieurs threads appellent {@link #planByBus}. */
+    private final Map<StopPair, List<BusRide>> routeCache = new ConcurrentHashMap<>();
 
     /**
      * Le premier appel pour une paire d'arrêts lance Dijkstra ; les suivants renvoient le trajet mémorisé.
-     * Le cache n'est pas synchronisé : seul le thread du moteur appelle cette méthode (création des clients).
+     * Le cache est thread-safe ({@link ConcurrentHashMap}).
      *
      * @return les courses en bus les plus rapides de {@code origin} à {@code destination} (deux arrêts), ou
      *         une liste vide si c'est le même arrêt, si ce ne sont pas des arrêts, ou s'ils ne sont pas reliés

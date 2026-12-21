@@ -654,7 +654,7 @@ graph TD
 
 **Combien de paires et de mémoire :** avec 51 arrêts, il y a au maximum 51 × 51 = 2 601 paires. La mémoire est en O(n), avec n le nombre de paires déjà mémorisées : chaque entrée garde une clé `StopPair` et sa liste de `BusRide`. Le cache a donc au plus 2 601 entrées.
 
-**Thread-safe ?** Non, et ce n'est pas nécessaire ici : seul `CustomerSpawner` appelle `planByBus`, pendant la phase de bilan, sur le thread du moteur. Un seul thread écrit et lit le cache, donc une simple `HashMap` suffit.
+**Thread-safe ?** Dans la simulation actuelle, seul `CustomerSpawner` appelle `planByBus` sur le thread du moteur, donc la race ne se produit pas en exécution normale. Par contre, la Javadoc de `TripPlanner` garantit qu'on peut l'appeler depuis n'importe quel thread : utiliser une simple `HashMap` a donc introduit un bug de concurrence (corrigé en remplaçant `HashMap` par `ConcurrentHashMap`, voir section D et [`docs/bugs/tripplanner-cache-non-thread-safe.md`](../docs/bugs/tripplanner-cache-non-thread-safe.md)).
 
 **Mesure du gain :** 10 000 appels à `planByBus` sur des paires d'arrêts tirées au hasard (graine 42), sur la ville par défaut :
 
@@ -699,3 +699,12 @@ Le BFS est environ 3,8 fois plus rapide ici : il n'a pas de `PriorityQueue` à t
 </details>
 
 ## D. Tests et débogage
+
+### Test unitaire — `KeysTest` (`settings`) — fait par Ayoub
+
+- **Comportement vérifié :** `Keys.integer` refuse une valeur non numérique et lève une `IllegalArgumentException` dont le message nomme la clé (`fleet.busCapacity`) et indique qu'un nombre entier est attendu.
+- **Cas limite couvert :** une chaîne alphabétique (`"abc"`) passée pour une clé entière (`fleet.busCapacity`, plage `[1 .. 100]`).
+
+### Bug trouvé, corrigé et documenté
+
+- **Fiche complète :** [`docs/bugs/tripplanner-cache-non-thread-safe.md`](../docs/bugs/tripplanner-cache-non-thread-safe.md) — cache `HashMap` non thread-safe dans `TripPlanner` (introduit en Q7, commit `b6f7c93`), corrigé avec `ConcurrentHashMap` et couvert par le test de non-régression `TripPlannerTest.planByBusIsThreadSafeAcrossConcurrentCalls` (rouge avant, vert après).
