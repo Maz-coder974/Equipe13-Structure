@@ -697,7 +697,12 @@ Les routes ne se croisent jamais (graphe planaire, vérifié par le test `roadsN
 Le BFS est environ 3,8 fois plus rapide ici : il n'a pas de `PriorityQueue` à trier, et il s'arrête dès qu'il atteint `to`.
 
 
+</details>
+
 Émile:
+
+<details>
+<summary><b>Q3 (★) — Le taux d'occupation des bus</b> — fait par Émile</summary>
 
 Q3:
 
@@ -707,11 +712,21 @@ performance de calcul
 La raison pour laquelle la somme des passagers diviser par la somme des places est pour pouvoir connaître la vrai pondération et si 
 c'est pas pour la moyenne de chaque bus c'est parce que tout les bus n'on pas la même capacité donc ca ne donne pas des chiffre arrondis
 
+</details>
+
+<details>
+<summary><b>Q10 (★★) — La zone desservie par un arrêt</b> — fait par Émile</summary>
+
 Q10:
 
 La raison pourquoi la file donne les noeuds dans l'odre de leur distance est à cause du comportent l'arrayDeque qui est un FIFO et aussi parce que les distances dans la pile son en ordre croissant
 
 La complexité est O(V + E)
+
+</details>
+
+<details>
+<summary><b>Q13 (★★★) — Remplacer <code>parallelStream</code></b> — fait par Émile</summary>
 
 Q13:
 
