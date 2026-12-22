@@ -696,7 +696,29 @@ Les routes ne se croisent jamais (graphe planaire, vérifié par le test `roadsN
 
 Le BFS est environ 3,8 fois plus rapide ici : il n'a pas de `PriorityQueue` à trier, et il s'arrête dès qu'il atteint `to`.
 
+
+Émile:
+
+Q3:
+
+La raison pourquoi le calcule se fait dans Snapshot.capture est pour la cohérence et la sécurité multi-thread et pour les
+performance de calcul
+
+La raison pour laquelle la somme des passagers diviser par la somme des places est pour pouvoir connaître la vrai pondération et si 
+c'est pas pour la moyenne de chaque bus c'est parce que tout les bus n'on pas la même capacité donc ca ne donne pas des chiffre arrondis
+
+Q10:
+
+La raison pourquoi la file donne les noeuds dans l'odre de leur distance est à cause du comportent l'arrayDeque qui est un FIFO et aussi parce que les distances dans la pile son en ordre croissant
+
+La complexité est O(V + E)
+
+Q13:
+
+La raison pourquoi la fin de invokeAll est garanti que le thread du moteur voit l'écriture faite par les autres threads est pour la syncrohinsation des tâches
+
 </details>
+
 
 ## D. Tests et débogage
 
@@ -708,3 +730,4 @@ Le BFS est environ 3,8 fois plus rapide ici : il n'a pas de `PriorityQueue` à t
 ### Bug trouvé, corrigé et documenté
 
 - **Fiche complète :** [`docs/bugs/tripplanner-cache-non-thread-safe.md`](../docs/bugs/tripplanner-cache-non-thread-safe.md) — cache `HashMap` non thread-safe dans `TripPlanner` (introduit en Q7, commit `b6f7c93`), corrigé avec `ConcurrentHashMap` et couvert par le test de non-régression `TripPlannerTest.planByBusIsThreadSafeAcrossConcurrentCalls` (rouge avant, vert après).
+
