@@ -139,4 +139,22 @@ class CustomerTest {
         }
         assertTrue(condition.getAsBoolean(), "condition not reached in 1000 ticks");
     }
+
+    @Test
+    void stayWhenNoBus() {
+        Bus busLine = bus(40, false);
+        Customer customer = new Customer(
+                4,
+                List.of(new BusRide(54, 0, 3)),
+                tick,
+                stops,
+                metrics,
+                FARES
+        );
+
+        step(List.of(busLine), List.of(customer));
+
+        assertEquals(Customer.State.WAITING, customer.state());
+        assertEquals(0, busLine.passengers());
+    }
 }

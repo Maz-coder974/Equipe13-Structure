@@ -22,7 +22,8 @@ import java.util.List;
  * @param tickPeriodNanos  durée actuelle d'un tick (plus courte en avance rapide)
  */
 public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView> waiting,
-                       Stats stats, long publishedAtNanos, long tickPeriodNanos) {
+                       Stats stats, long publishedAtNanos, long tickPeriodNanos,
+                       double averageBusOccupancy, String busiestBus) {
 
     public Snapshot {
         vehicles = List.copyOf(vehicles);
@@ -45,15 +46,59 @@ public record Snapshot(long tick, List<VehicleView> vehicles, List<CustomerView>
                 inTransit++;
             }
         }
+
         // TODO Q2 (★) : compter les clients en attente par ligne (Map<Integer, Integer>) — voir docs/QUESTIONS.md
+
         // TODO Q3 (★) : taux d'occupation moyen des bus et bus le plus chargé — voir docs/QUESTIONS.md
-        int fullBuses = (int) buses.stream().filter(Bus::isFull).count();
+        double[] occupationOut = new double[1];
+        String busiestBus = calculOcupationBus(vehicles, occupationOut);
+
+        int completBus = (int) buses.stream().filter(Bus::isFull).count();
         Stats stats = new Stats(metrics.spawned(), customers.size() - inTransit, inTransit, metrics.delivered(),
-                metrics.transfers(), metrics.averageWaitMinutes(), metrics.averageTripMinutes(), fullBuses,
+                metrics.transfers(), metrics.averageWaitMinutes(), metrics.averageTripMinutes(), completBus,
                 metrics.busFares(), metrics.busRevenueCents(), metrics.uberFares(), metrics.uberRevenueCents(),
                 metrics.averageTripPriceCents());
 
-        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos);
+        if(tick % 50 == 0) {
+            System.out.println("Occupation: " + occupationOut[0] + "% | Busiest: " + busiestBus);
+        }
+
+        return new Snapshot(tick, vehicles, waiting, stats, System.nanoTime(), tickPeriodNanos,
+                occupationOut[0], busiestBus);
+    }
+
+    private static String calculOcupationBus(List<VehicleView> vehicles, double[] occupationOut) {
+        int nbTotalClients = 0;
+        int nbCapacityTotal = 0;
+        String occupiedId = null;
+        int occupiedClients = -1;
+        int occupiedCapacity = 0;
+
+        for (VehicleView vehicleView : vehicles) {
+            if (vehicleView.kind() != VehicleView.Kind.BUS) {
+                continue;
+            }
+            nbTotalClients += vehicleView.passengers();
+            nbCapacityTotal += vehicleView.capacity();
+
+            if (vehicleView.passengers() > occupiedClients) {
+                occupiedClients = vehicleView.passengers();
+                occupiedCapacity = vehicleView.capacity();
+                occupiedId = vehicleView.id();
+            }
+        }
+
+        if (nbCapacityTotal > 0) {
+            occupationOut[0] = (100.0 * nbTotalClients) / nbCapacityTotal;
+        } else {
+            occupationOut[0] = 0.0;
+        }
+
+        if (occupiedId != null) {
+            return occupiedId + " (" + occupiedClients + "/" + occupiedCapacity + ")";
+        } else {
+            return "none";
+        }
     }
 
     private static CustomerView view(Customer c) {
